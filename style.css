@@ -1,0 +1,46 @@
+body {
+    margin: 0;
+    background: #0f0f0f;
+    color: white;
+    font-family: 'Milker', sans-serif;
+}
+
+.app {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+
+.stopwatch-card {
+    text-align: center;
+}
+
+#time-display {
+    font-size: 72px;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+}
+
+#start-button {
+    padding: 12px 28px;
+    font-size: 18px;
+    background: white;
+    color: black;
+    border: none;
+    border-radius: 25px;
+    cursor: pointer;
+}
+
+#timer-settings-button {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    padding: 10px 16px;
+    background: #222;
+    color: white;
+    border: 1px solid #444;
+    border-radius: 20px;
+    cursor: pointer;
+}

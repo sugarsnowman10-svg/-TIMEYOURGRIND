@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>#TimeYourGrind</title>
+<link href="https://fonts.googleapis.com/css2?family=Milker:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #131316;
+    --surface2: #1a1a1f;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8e8ec;
+    --muted: #4f4f5e;
+    --accent: #3abf72;
+    --accent2: #3abf72;
+    --green-0: #161b22;
+    --green-1: #1a3a2a;
+    --green-2: #206040;
+    --green-3: #2a8a55;
+    --green-4: #3abf72;
+    --green-5: #50e88a;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Milker', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── Ball canvas ── */
+  #ball-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ── */
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 2rem;
+  }
+
+  /* ── Header ── */
+  .header {
+    position: absolute;
+    top: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  .header h1 {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Milker', sans-serif;
+  }
+
+  /* ── Timer display ── */
+  .timer-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .timer-display {
+    font-family: Arial, sans-serif;
+    font-size: clamp(64px, 10vw, 96px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    line-height: 1;
+    transition: color 0.3s;
+  }
+  .timer-display.running { color: var(--green-5); }
+
+  .progress-bar-wrap {
+    width: 280px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 100%;
+    background: var(--green-5);
+    border-radius: 999px;
+    transform-origin: left;
+    transition: transform 1s linear, background 0.3s;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: 'Milker', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 10px 20px;
+    transition: all 0.15s;
+    outline: none;
+    user-select: none;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    min-width: 90px;
+  }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+  /* ── Mode label ── */
+  .mode-label {
+    font-family: 'Milker', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    height: 16px;
+  }
+
+  /* ── Heatmap ── */
+  .heatmap-section {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(700px, calc(100vw - 4rem));
+  }
+
+  .heatmap-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .heatmap-meta span {
+    font-size: 11px;
+    font-family: 'Milker', sans-serif;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .heatmap-stats {
+    display: flex;
+    gap: 20px;
+  }
+  .heatmap-stats span strong {
+    color: var(--green-5);
+    font-weight: 500;
+  }
+
+  .heatmap-grid {
+    display: grid;
+    grid-template-rows: repeat(7, 10px);
+    grid-auto-flow: column;
+    gap: 3px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .hm-cell {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--green-0);
+    cursor: default;
+    position: relative;
+    transition: transform 0.1s;
+  }
+  .hm-cell:hover { transform: scale(1.4); z-index: 10; }
+  .hm-cell[data-level="1"] { background: var(--green-1); }
+  .hm-cell[data-level="2"] { background: var(--green-2); }
+  .hm-cell[data-level="3"] { background: var(--green-3); }
+  .hm-cell[data-level="4"] { background: var(--green-4); }
+  .hm-cell[data-level="5"] { background: var(--green-5); }
+
+  /* ── Tooltip ── */
+  #tooltip {
+    position: fixed;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: 'Milker', sans-serif;
+    font-size: 11px;
+    color: var(--text);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+    z-index: 100;
+    white-space: nowrap;
+  }
+
+  /* ── Set Timer FAB ── */
+  #fab {
+    position: fixed;
+    bottom: 1.8rem;
+    right: 1.8rem;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-family: 'Milker', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    outline: none;
+    transition: all 0.15s;
+  }
+  #fab:hover { background: var(--surface); color: var(--text); border-color: rgba(255,255,255,0.2); }
+  #fab svg { width: 13px; height: 13px; }
+
+  /* ── Modal ── */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 2rem;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .modal h2 {
+    font-family: 'Milker', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .modal .duration-display {
+    font-family: 'Milker', sans-serif;
+    font-size: 48px;
+    font-weight: 300;
+    text-align: center;
+    color: var(--text);
+  }
+  .modal input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 3px;
+    cursor: pointer;
+  }
+  .modal-btns { display: flex; gap: 8px; }
+  .modal-btns .btn { flex: 1; justify-content: center; }
+
+  /* ── Presets ── */
+  .presets {
+    display: flex;
+    gap: 6px;
+  }
+  .preset {
+    flex: 1;
+    text-align: center;
+    font-family: 'Milker', sans-serif;
+    font-size: 11px;
+    padding: 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.1s;
+    letter-spacing: 0.05em;
+  }
+  .preset:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .preset.active { border-color: var(--accent); color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<canvas id="ball-canvas"></canvas>
+<div id="tooltip"></div>
+
+<div class="app">
+  <div class="header">
+    <h1>#TimeYourGrind</h1>
+  </div>
+
+  <div class="timer-wrap">
+    <div class="mode-label" id="mode-label">ready</div>
+    <div class="timer-display" id="timer-display">25:00</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btn-reset">Reset</button>
+      <button class="btn btn-primary" id="btn-start">Start</button>
+      <button class="btn" id="btn-stop">Stop</button>
+    </div>
+  </div>
+
+  <div class="heatmap-section">
+    <div class="heatmap-meta">
+      <div class="heatmap-stats">
+        <span id="stat-total">Total: <strong>0m</strong></span>
+        <span id="stat-streak">Streak: <strong>0d</strong></span>
+        <span id="stat-avg">Avg: <strong>0m/day</strong></span>
+      </div>
+      <span id="stat-year">2026</span>
+    </div>
+    <div class="heatmap-grid" id="heatmap"></div>
+  </div>
+</div>
+
+<!-- FAB -->
+<button id="fab">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+    <circle cx="8" cy="8" r="6"/>
+    <line x1="8" y1="5" x2="8" y2="11"/>
+    <line x1="5" y1="8" x2="11" y2="8"/>
+  </svg>
+  Set timer
+</button>
+
+<!-- Modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <h2>Set duration</h2>
+    <div class="presets">
+      <div class="preset" data-mins="5">5m</div>
+      <div class="preset active" data-mins="25">25m</div>
+      <div class="preset" data-mins="45">45m</div>
+      <div class="preset" data-mins="60">60m</div>
+      <div class="preset" data-mins="90">90m</div>
+    </div>
+    <div class="duration-display" id="modal-display">25:00</div>
+    <input type="range" id="duration-slider" min="1" max="120" value="25" step="1">
+    <div class="modal-btns">
+      <button class="btn" id="modal-cancel">Cancel</button>
+      <button class="btn btn-primary" id="modal-set">Set</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────
+const STORAGE_KEY = 'studytimer_heatmap_v1';
+
+let totalSeconds = 25 * 60;
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let sessionStart = null;
+
+// Load heatmap data from localStorage
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveData(d) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+}
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function addStudyMinutes(mins) {
+  const d = loadData();
+  const k = todayKey();
+  d[k] = (d[k] || 0) + mins;
+  saveData(d);
+  buildHeatmap();
+}
+
+// ─── Timer UI ─────────────────────────────────────────────────
+const display = document.getElementById('timer-display');
+const progressBar = document.getElementById('progress-bar');
+const modeLabel = document.getElementById('mode-label');
+const btnStart = document.getElementById('btn-start');
+const btnStop = document.getElementById('btn-stop');
+const btnReset = document.getElementById('btn-reset');
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function updateDisplay() {
+  display.textContent = formatTime(remaining);
+  const pct = totalSeconds > 0 ? remaining / totalSeconds : 1;
+  progressBar.style.transform = `scaleX(${pct})`;
+  // Progress bar colour shifts as time runs out
+  progressBar.style.background = pct < 0.2 ? '#ff6b6b' : pct < 0.5 ? '#f59e0b' : 'var(--accent)';
+}
+
+function setMode(mode) {
+  modeLabel.textContent = mode;
+  display.classList.toggle('running', mode === 'running');
+}
+
+btnStart.addEventListener('click', () => {
+  if (running) return;
+  running = true;
+  sessionStart = Date.now();
+  setMode('running');
+  interval = setInterval(() => {
+    remaining--;
+    updateDisplay();
+    updateBalls();
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      const elapsed = Math.round((totalSeconds) / 60);
+      addStudyMinutes(elapsed);
+      setMode('complete');
+      remaining = 0;
+      updateDisplay();
+    }
+  }, 1000);
+});
+
+btnStop.addEventListener('click', () => {
+  if (!running) return;
+  clearInterval(interval);
+  running = false;
+  // Save however many minutes elapsed so far
+  const elapsed = Math.round((totalSeconds - remaining) / 60);
+  if (elapsed > 0) addStudyMinutes(elapsed);
+  setMode('paused');
+});
+
+btnReset.addEventListener('click', () => {
+  clearInterval(interval);
+  running = false;
+  remaining = totalSeconds;
+  updateDisplay();
+  setMode('ready');
+  resetBalls();
+});
+
+// ─── FAB + Modal ──────────────────────────────────────────────
+const modal = document.getElementById('modal');
+const slider = document.getElementById('duration-slider');
+const modalDisplay = document.getElementById('modal-display');
+const presets = document.querySelectorAll('.preset');
+
+document.getElementById('fab').addEventListener('click', () => {
+  modal.classList.add('open');
+});
+document.getElementById('modal-cancel').addEventListener('click', () => {
+  modal.classList.remove('open');
+});
+document.getElementById('modal-set').addEventListener('click', () => {
+  if (running) { clearInterval(interval); running = false; }
+  totalSeconds = parseInt(slider.value) * 60;
+  remaining = totalSeconds;
+  updateDisplay();
+  setMode('ready');
+  resetBalls();
+  modal.classList.remove('open');
+});
+// Close modal if clicking the dark backdrop
+modal.addEventListener('click', (e) => {
+  if (e.target === modal) modal.classList.remove('open');
+});
+
+slider.addEventListener('input', () => {
+  const v = parseInt(slider.value);
+  modalDisplay.textContent = `${String(v).padStart(2,'0')}:00`;
+  presets.forEach(p => p.classList.toggle('active', parseInt(p.dataset.mins) === v));
+});
+
+presets.forEach(p => {
+  p.addEventListener('click', () => {
+    const v = parseInt(p.dataset.mins);
+    slider.value = v;
+    modalDisplay.textContent = `${String(v).padStart(2,'0')}:00`;
+    presets.forEach(q => q.classList.toggle('active', q === p));
+  });
+});
+
+// ─── Ball animation ───────────────────────────────────────────
+const canvas = document.getElementById('ball-canvas');
+const ctx = canvas.getContext('2d');
+
+let balls = [];
+let totalBalls = 0;
+let activeBalls = 0;
+
+function initBalls() {
+  const cols = Math.ceil(window.innerWidth / 56);
+  const rows = Math.ceil(window.innerHeight / 56);
+  totalBalls = cols * rows;
+  balls = [];
+  for (let i = 0; i < totalBalls; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    balls.push({
+      x: col * 56 + 28,
+      y: row * 56 + 28,
+      r: 14 + Math.random() * 6,  // slight size variation
+      opacity: 0,
+      targetOpacity: 0,
+      delay: Math.random() * 2,
+    });
+  }
+}
+
+function updateBalls() {
+  // How far through the timer are we? Fill that proportion of balls
+  const pct = totalSeconds > 0 ? (totalSeconds - remaining) / totalSeconds : 0;
+  activeBalls = Math.floor(pct * totalBalls);
+}
+
+function resetBalls() {
+  balls.forEach(b => { b.opacity = 0; b.targetOpacity = 0; });
+  activeBalls = 0;
+  drawBalls();
+}
+
+function drawBalls() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  balls.forEach((b, i) => {
+    const shouldShow = i < activeBalls;
+    b.targetOpacity = shouldShow ? 0.18 : 0;
+    // Smoothly lerp toward target opacity
+    b.opacity += (b.targetOpacity - b.opacity) * 0.08;
+
+    if (b.opacity < 0.005) return;
+
+    // Colour shifts purple → amber → red as time runs out
+    const pct = totalSeconds > 0 ? (totalSeconds - remaining) / totalSeconds : 0;
+    const r = pct < 0.5 ? `124,106,255` : pct < 0.8 ? `245,158,11` : `255,107,107`;
+
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r}, ${b.opacity})`;
+    ctx.fill();
+  });
+}
+
+function animLoop() {
+  drawBalls();
+  requestAnimationFrame(animLoop);
+}
+
+window.addEventListener('resize', () => {
+  initBalls();
+  updateBalls();
+});
+
+initBalls();
+animLoop();
+
+// ─── Heatmap ──────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+
+function buildHeatmap() {
+  const data = loadData();
+  const grid = document.getElementById('heatmap');
+  grid.innerHTML = '';
+
+  const vals = Object.values(data).filter(v => v > 0);
+  const maxVal = vals.length ? Math.max(...vals) : 1;
+
+  // Start from 52 weeks ago (aligned to Sunday)
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const dayOfWeek = today.getDay();
+  const start = new Date(today);
+  start.setDate(start.getDate() - (52 * 7) - dayOfWeek);
+
+  let totalMins = 0, streak = 0, activeDays = 0;
+
+  // Calculate current streak
+  let streakDate = new Date(today);
+  while (true) {
+    const k = dateKey(streakDate);
+    if (data[k] && data[k] > 0) { streak++; streakDate.setDate(streakDate.getDate()-1); }
+    else break;
+  }
+
+  for (let i = 0; i < 7 * 53; i++) {
+    const d = new Date(start);
+    d.setDate(d.getDate() + i);
+    if (d > today) { grid.appendChild(emptyCell()); continue; }
+
+    const k = dateKey(d);
+    const mins = data[k] || 0;
+    totalMins += mins;
+    if (mins > 0) activeDays++;
+
+    // 6 levels: 0 = nothing studied, 1–5 = increasing intensity
+    const level = mins === 0 ? 0 : mins < 15 ? 1 : mins < 30 ? 2 : mins < 60 ? 3 : mins < 120 ? 4 : 5;
+    const cell = document.createElement('div');
+    cell.className = 'hm-cell';
+    cell.dataset.level = level;
+    cell.dataset.date = k;
+    cell.dataset.mins = mins;
+
+    cell.addEventListener('mouseenter', (e) => {
+      const label = mins === 0 ? 'No study' : `${mins}m studied`;
+      tooltip.textContent = `${k}  ·  ${label}`;
+      tooltip.style.opacity = '1';
+    });
+    cell.addEventListener('mousemove', (e) => {
+      tooltip.style.left = `${e.clientX + 12}px`;
+      tooltip.style.top = `${e.clientY - 28}px`;
+    });
+    cell.addEventListener('mouseleave', () => {
+      tooltip.style.opacity = '0';
+    });
+
+    grid.appendChild(cell);
+  }
+
+  // Update stat bar
+  const totalH = Math.floor(totalMins / 60);
+  const totalM = totalMins % 60;
+  const avg = Math.round(totalMins / Math.max(activeDays, 1));
+
+  document.getElementById('stat-total').innerHTML =
+    `Total: <strong>${totalH > 0 ? totalH+'h ' : ''}${totalM}m</strong>`;
+  document.getElementById('stat-streak').innerHTML =
+    `Streak: <strong>${streak}d</strong>`;
+  document.getElementById('stat-avg').innerHTML =
+    `Avg: <strong>${avg}m/day</strong>`;
+}
+
+function emptyCell() {
+  const d = document.createElement('div');
+  d.className = 'hm-cell';
+  d.style.opacity = '0';
+  return d;
+}
+
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+updateDisplay();
+buildHeatmap();
+</script>
+</body>
+</html>
